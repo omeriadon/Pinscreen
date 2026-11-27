@@ -199,7 +199,12 @@ final class PinMetalView: MTKView, MTKViewDelegate, UIPencilInteractionDelegate 
 		let stamp = UIKeyCommand(title: "Stamp", action: #selector(chooseStamp), input: "s")
 		let gradient = UIKeyCommand(title: "Gradient", action: #selector(chooseGradient), input: "g")
 		let ripple = UIKeyCommand(title: "Ripple", action: #selector(rippleKey), input: "r")
-		var commands = [tab, brush, eraser, stamp, gradient, symmetry, ripple, zoomInCmd, zoomInPlus, zoomOutCmd, actualSize]
+		// Ahead of the Mac's Edit menu, which knows nothing about the board's own history.
+		let undoKey = UIKeyCommand(title: "Undo", action: #selector(undoTap), input: "z", modifierFlags: .command)
+		undoKey.wantsPriorityOverSystemBehavior = true
+		let redoKey = UIKeyCommand(title: "Redo", action: #selector(redoTap), input: "z", modifierFlags: [.command, .shift])
+		redoKey.wantsPriorityOverSystemBehavior = true
+		var commands = [undoKey, redoKey, tab, brush, eraser, stamp, gradient, symmetry, ripple, zoomInCmd, zoomInPlus, zoomOutCmd, actualSize]
 		if model.tool == .gradient, model.selectedGradientID != nil {
 			commands.append(UIKeyCommand(title: "Delete Gradient", action: #selector(deleteGradient), input: "\u{8}"))
 		}
@@ -288,6 +293,9 @@ final class PinMetalView: MTKView, MTKViewDelegate, UIPencilInteractionDelegate 
 			return
 		}
 		guard drawingTouch == nil, movingTouch == nil, all.count == 1, let touch = touches.first else { return }
+		// A pointer only draws while its button is down (a click or a tap-to-click). Trackpad scrolling can
+		// arrive as pointer touches with no button, and must never paint.
+		if touch.type == .indirectPointer, let event, !event.buttonMask.contains(.primary) { return }
 		// Holding ⌘ (a keyboard on iPad, or the Mac): drag the board around.
 		if event?.modifierFlags.contains(.command) == true {
 			movingTouch = touch

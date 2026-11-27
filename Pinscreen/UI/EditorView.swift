@@ -262,9 +262,11 @@ struct EditorView: View {
 			GlassEffectContainer(spacing: 8) {
 				HStack(spacing: 8) {
 					Button { model.undo() } label: { BarIcon("arrow.uturn.backward") }
+						.keyboardShortcut("z", modifiers: .command)
 						.disabled(!model.canUndo)
 						.accessibilityLabel("Undo")
 					Button { model.redo() } label: { BarIcon("arrow.uturn.forward") }
+						.keyboardShortcut("z", modifiers: [.command, .shift])
 						.disabled(!model.canRedo)
 						.accessibilityLabel("Redo")
 					Button {
@@ -310,7 +312,7 @@ struct EditorView: View {
 					toolButton(tool)
 				}
 
-				symmetryMenu
+				symmetryButton
 
 				Button(action: toggleSettings) {
 					BarIcon("slider.horizontal.3")
@@ -335,14 +337,24 @@ struct EditorView: View {
 			BarIcon(active == .off ? "square.split.2x1" : active.symbol)
 		}
 		.menuStyle(.button)
-		.buttonStyle(active == .off ? AnyPrimitiveButtonStyle(.glass) : AnyPrimitiveButtonStyle(.glassProminent))
 		.buttonBorderShape(.circle)
 		.accessibilityLabel("Symmetry")
 		.accessibilityValue(active.title)
 	}
 
+	/// A Menu ignores a type-erased button style and draws its own smaller bubble, so it gets the real ones.
+	@ViewBuilder
+	private var symmetryButton: some View {
+		if model.activeSymmetry == .off {
+			symmetryMenu.buttonStyle(.glass)
+		} else {
+			symmetryMenu.buttonStyle(.glassProminent)
+		}
+	}
+
 	/// The tools are one choice: exactly one is ever selected. Tab (or Pencil double-tap) switches brush and eraser.
-	/// Names show where there's room; on narrow screens only the selected one keeps its name, so all four fit.
+	/// Names show where there's room; on narrow screens they're icons. Picking one never changes its width, so
+	/// the bar doesn't shift under the pointer between press and release.
 	private func toolButton(_ tool: Tool) -> some View {
 		let selected = model.tool == tool
 		return Button {
@@ -350,10 +362,11 @@ struct EditorView: View {
 			if tool == .stamp || tool == .gradient { ToolsTip().invalidate(reason: .actionPerformed) }
 		} label: {
 			Label(tool.title, systemImage: tool.symbol)
-				.labelStyle(ToolLabelStyle(showTitle: wide || selected))
+				.labelStyle(ToolLabelStyle(showTitle: wide))
 				.font(.blocks(.subheadline))
+				.frame(minWidth: wide ? nil : BarIcon.size)
 				.frame(height: BarIcon.size)
-				.padding(.horizontal, wide || selected ? 4 : 0)
+				.padding(.horizontal, wide ? 4 : 0)
 		}
 		.buttonStyle(selected ? AnyPrimitiveButtonStyle(.glassProminent) : AnyPrimitiveButtonStyle(.glass))
 		.buttonBorderShape(.capsule)
@@ -412,9 +425,9 @@ struct EditorView: View {
 			}
 			VStack(spacing: 6) {
 				if model.tool == .stamp {
-					// Two columns: six shapes would make a tall panel.
+					// Two columns: one would make a tall panel.
 					Grid(horizontalSpacing: 4, verticalSpacing: 6) {
-						ForEach(0 ..< 3, id: \.self) { row in
+						ForEach(0 ..< StampKind.allCases.count / 2, id: \.self) { row in
 							GridRow {
 								stampButton(StampKind.allCases[row * 2])
 								stampButton(StampKind.allCases[row * 2 + 1])

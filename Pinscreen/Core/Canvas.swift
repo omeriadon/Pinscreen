@@ -652,7 +652,7 @@ nonisolated struct CanvasEdit {
 
 /// Shapes the stamp tool drops onto the board. Each is a height profile over its footprint, 0…1.
 nonisolated enum StampKind: String, CaseIterable, Identifiable, Codable, Sendable {
-	case dome, pyramid, cone, crater, ring, star
+	case dome, pyramid, cone, crater, ring, star, cube, smiley
 
 	var id: String { rawValue }
 
@@ -664,6 +664,8 @@ nonisolated enum StampKind: String, CaseIterable, Identifiable, Codable, Sendabl
 		case .crater: "Crater"
 		case .ring: "Ring"
 		case .star: "Star"
+		case .cube: "Cube"
+		case .smiley: "Smiley"
 		}
 	}
 
@@ -675,6 +677,8 @@ nonisolated enum StampKind: String, CaseIterable, Identifiable, Codable, Sendabl
 		case .crater: "circle.circle"
 		case .ring: "circle"
 		case .star: "star.fill"
+		case .cube: "cube.fill"
+		case .smiley: "face.smiling"
 		}
 	}
 
@@ -703,6 +707,25 @@ nonisolated enum StampKind: String, CaseIterable, Identifiable, Codable, Sendabl
 			let k = abs(cos(angle * 2.5))
 			let reach = 0.45 + 0.55 * pow(k, 6)
 			return r < reach ? 1 - r / reach : 0
+		case .cube:
+			// A flat-topped block with sheer sides.
+			let m = max(abs(x), abs(y))
+			return min(1, max(0, (0.8 - m) * 30))
+		case .smiley:
+			// A raised face with sunken eyes and grin, and a little nose sticking out. The sunken bits keep
+			// a sliver of lift so they still take the colour.
+			guard r < 1 else { return 0 }
+			let face: Float = 0.55
+			let sunk: Float = 0.06
+			let nose = 0.12 - ((x * x + (y - 0.02) * (y - 0.02)).squareRoot())
+			if nose > 0 { return 0.75 + 2 * nose }
+			for ex: Float in [-0.34, 0.34] where ((x - ex) * (x - ex) + (y + 0.3) * (y + 0.3)).squareRoot() < 0.14 {
+				return sunk
+			}
+			// The grin: a band along the lower part of a circle round the middle.
+			let fromMouth = ((x * x + (y + 0.05) * (y + 0.05)).squareRoot())
+			if y > 0.2, abs(fromMouth - 0.55) < 0.085 { return sunk }
+			return face * min(1, (1 - r) * 12)
 		}
 	}
 }
