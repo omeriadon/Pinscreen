@@ -312,8 +312,6 @@ struct EditorView: View {
 					toolButton(tool)
 				}
 
-				symmetryButton
-
 				Button(action: toggleSettings) {
 					BarIcon("slider.horizontal.3")
 				}
@@ -324,32 +322,41 @@ struct EditorView: View {
 		}
 	}
 
-	/// Symmetry: off, mirror, four ways, or (on square boards) a kaleidoscope. M cycles from a keyboard.
-	private var symmetryMenu: some View {
-		let active = model.activeSymmetry
-		return Menu {
-			Picker("Symmetry", selection: Binding(get: { model.activeSymmetry }, set: { model.symmetry = $0 })) {
-				ForEach(model.symmetryChoices) { s in
-					Label(s.title, systemImage: s.symbol).tag(s)
+	/// Symmetry: off, mirror, four ways, or (on square boards) a kaleidoscope, two to a row in the left
+	/// panel. M cycles from a keyboard.
+	private var symmetryGrid: some View {
+		let choices = model.symmetryChoices
+		return VStack(spacing: 6) {
+			Text("Symmetry")
+				.font(.blocks(.caption2))
+				.foregroundStyle(.secondary)
+			Grid(horizontalSpacing: 4, verticalSpacing: 6) {
+				ForEach(Array(stride(from: 0, to: choices.count, by: 2)), id: \.self) { i in
+					GridRow {
+						symmetryButton(choices[i])
+						if i + 1 < choices.count {
+							symmetryButton(choices[i + 1])
+						} else {
+							Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+						}
+					}
 				}
 			}
-		} label: {
-			BarIcon(active == .off ? "square.split.2x1" : active.symbol)
 		}
-		.menuStyle(.button)
-		.buttonBorderShape(.circle)
-		.accessibilityLabel("Symmetry")
-		.accessibilityValue(active.title)
 	}
 
-	/// A Menu ignores a type-erased button style and draws its own smaller bubble, so it gets the real ones.
-	@ViewBuilder
-	private var symmetryButton: some View {
-		if model.activeSymmetry == .off {
-			symmetryMenu.buttonStyle(.glass)
-		} else {
-			symmetryMenu.buttonStyle(.glassProminent)
+	private func symmetryButton(_ choice: Symmetry) -> some View {
+		let selected = model.activeSymmetry == choice
+		return Button {
+			withAnimation(.snappy) { model.symmetry = choice }
+			if choice != .off { SymmetryTip().invalidate(reason: .actionPerformed) }
+		} label: {
+			// "Kaleidoscope" is too long for a panel button.
+			PanelButtonLabel(symbol: choice.symbol, title: choice == .kaleidoscope ? "Kaleido" : choice.title, on: selected)
 		}
+		.buttonStyle(.plain)
+		.accessibilityLabel("Symmetry: \(choice.title)")
+		.accessibilityAddTraits(selected ? .isSelected : [])
 	}
 
 	/// The tools are one choice: exactly one is ever selected. Tab (or Pencil double-tap) switches brush and eraser.
@@ -447,6 +454,8 @@ struct EditorView: View {
 						.transition(.opacity)
 				}
 			}
+			Divider().frame(width: 28)
+			symmetryGrid
 		}
 		.padding(.vertical, compact ? 12 : 16)
 		.padding(.horizontal, 10)
@@ -454,6 +463,7 @@ struct EditorView: View {
 		.animation(.snappy, value: model.tool)
 		.animation(.snappy, value: model.tipShape)
 		.animation(.snappy, value: model.stampKind)
+		.animation(.snappy, value: model.activeSymmetry)
 
 		return ViewThatFits(in: .vertical) {
 			content
