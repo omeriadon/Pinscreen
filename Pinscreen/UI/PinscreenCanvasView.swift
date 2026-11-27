@@ -204,7 +204,11 @@ final class PinMetalView: MTKView, MTKViewDelegate, UIPencilInteractionDelegate 
 		undoKey.wantsPriorityOverSystemBehavior = true
 		let redoKey = UIKeyCommand(title: "Redo", action: #selector(redoTap), input: "z", modifierFlags: [.command, .shift])
 		redoKey.wantsPriorityOverSystemBehavior = true
-		var commands = [undoKey, redoKey, tab, brush, eraser, stamp, gradient, symmetry, ripple, zoomInCmd, zoomInPlus, zoomOutCmd, actualSize]
+		// ⌘Y, as on Windows, for anyone used to it. Hidden from the menu: ⇧⌘Z is the Mac's redo.
+		let redoY = UIKeyCommand(title: "Redo", action: #selector(redoTap), input: "y", modifierFlags: .command)
+		redoY.attributes = .hidden
+		redoY.wantsPriorityOverSystemBehavior = true
+		var commands = [undoKey, redoKey, redoY, tab, brush, eraser, stamp, gradient, symmetry, ripple, zoomInCmd, zoomInPlus, zoomOutCmd, actualSize]
 		if model.tool == .gradient, model.selectedGradientID != nil {
 			commands.append(UIKeyCommand(title: "Delete Gradient", action: #selector(deleteGradient), input: "\u{8}"))
 		}
@@ -293,9 +297,6 @@ final class PinMetalView: MTKView, MTKViewDelegate, UIPencilInteractionDelegate 
 			return
 		}
 		guard drawingTouch == nil, movingTouch == nil, all.count == 1, let touch = touches.first else { return }
-		// A pointer only draws while its button is down (a click or a tap-to-click). Trackpad scrolling can
-		// arrive as pointer touches with no button, and must never paint.
-		if touch.type == .indirectPointer, let event, !event.buttonMask.contains(.primary) { return }
 		// Holding ⌘ (a keyboard on iPad, or the Mac): drag the board around.
 		if event?.modifierFlags.contains(.command) == true {
 			movingTouch = touch
